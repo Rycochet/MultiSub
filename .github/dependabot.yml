@@ -13,6 +13,10 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    ignore:
+      # Until CTranslate2 and SentencePiece have packages for a newer one. Patches of this one come with the image
+      - dependency-name: python
+        update-types: [version-update:semver-major, version-update:semver-minor]
     commit-message:
       prefix: "fix"
   - package-ecosystem: cargo
