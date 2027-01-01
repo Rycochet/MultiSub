@@ -1,3 +1,5 @@
+<img src="logo.svg" alt="" width="128" align="right">
+
 # MultiSub
 
 Makes the subtitles that your films and shows are missing, on your own server, in more than one language.
@@ -172,6 +174,35 @@ It never overwrites a subtitle, and leaves alone what it didn't make unless `TID
 
 ```
 curl http://multisub:8080/play -H "Content-Type: application/json" -d '{"file": "/data/movies/Film (2000)/Film (2000).mkv"}'
+```
+
+### Homepage
+
+A tile with the logo and the numbers from `/status`, as labels for the container. The same settings work in Homepage's own
+`services.yaml`.
+
+```yaml
+labels:
+  homepage.group: "Media"
+  homepage.name: "MultiSub"
+  homepage.icon: "https://raw.githubusercontent.com/Rycochet/MultiSub/master/logo.png"
+  homepage.href: "http://your-server:8080"
+  homepage.description: "Missing and merged subtitles"
+  homepage.widget.type: "customapi"
+  homepage.widget.url: "http://multisub:8080/status"
+  homepage.widget.refreshInterval: "60000"
+  homepage.widget.mappings[0].label: "New"
+  homepage.widget.mappings[0].field: "new"
+  homepage.widget.mappings[0].format: "number"
+  homepage.widget.mappings[1].label: "Library"
+  homepage.widget.mappings[1].field: "library"
+  homepage.widget.mappings[1].format: "number"
+  homepage.widget.mappings[2].label: "Today"
+  homepage.widget.mappings[2].field: "today"
+  homepage.widget.mappings[2].format: "number"
+  homepage.widget.mappings[3].label: "Days left"
+  homepage.widget.mappings[3].field: "days_left"
+  homepage.widget.mappings[3].format: "number"
 ```
 
 ## Building

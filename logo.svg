@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+<title>MultiSub</title>
+<circle cx="128" cy="128" r="128" fill="#1f3f66"/>
+<path d="M96 38L180 81.0L96 124Z" fill="#f6dfae" stroke="#f6dfae" stroke-width="20" stroke-linejoin="round"/>
+<rect x="54" y="150" width="88" height="22" rx="11.0" fill="#f08228"/>
+<rect x="154" y="150" width="48" height="22" rx="11.0" fill="#f08228"/>
+<rect x="54" y="184" width="48" height="22" rx="11.0" fill="#7fb8e6"/>
+<rect x="114" y="184" width="88" height="22" rx="11.0" fill="#7fb8e6"/>
+</svg>
