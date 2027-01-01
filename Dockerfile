@@ -4,7 +4,7 @@ COPY matcher/src /m/src
 RUN cd /m && cargo test --release --locked -j 4 && cargo build --release --locked -j 4
 
 # The models. Each download must be exactly the file that was tested
-FROM python:3.13-slim-trixie AS matcher-model
+FROM python:3.15-slim-trixie AS matcher-model
 RUN pip install --no-cache-dir onnx==1.24.0 onnxruntime==1.32.0 sympy==1.14.0
 ADD --checksum=sha256:2a48ae86b3ef337ea47916915386180fe97ecbb73f0797b6f6b5550bb05c4979 https://huggingface.co/sentence-transformers/LaBSE/resolve/836121a0533e5664b21c7aacc5d22951f2b8b25b/onnx/model.onnx /labse/
 ADD --checksum=sha256:f866c945fa2147ce4940c8ead0b4b20af4217e0f4664bd35f41c2a0967c4fe77 --chmod=644 https://huggingface.co/sentence-transformers/LaBSE/resolve/836121a0533e5664b21c7aacc5d22951f2b8b25b/2_Dense/model.safetensors /model/dense.safetensors
@@ -12,13 +12,13 @@ ADD --checksum=sha256:d09046654dc5151fc313613f16768b6ecc1e5e3bddbc9c8aca209a5f23
 COPY matcher/prepare.py /
 RUN python /prepare.py /labse/model.onnx /model && chmod 644 /model/*
 
-FROM python:3.13-slim-trixie AS fast-model
+FROM python:3.15-slim-trixie AS fast-model
 ADD --checksum=sha256:433e7c4f034d87fbe2353161e05f18646d7999452f801a4e1f0378522b9850ab https://argos-net.com/v1/translate-en_zh-1_9.argosmodel /m.zip
 RUN python -m zipfile -e /m.zip /m && cd /m/translate-en_zh-1_9 && rm -r stanza && mkdir /fast && mv /m/translate-en_zh-1_9 /fast/en-zh && chmod -R a+rX /fast
 
 # What the matcher needs for the graphics card. ONNX Runtime comes without NVIDIA's libraries. The left out parts of
 # cuDNN are never loaded for this model. Keep nvrtc and nvJitLink: without them it is 8 times slower
-FROM python:3.13-slim-trixie AS card
+FROM python:3.15-slim-trixie AS card
 RUN pip install --no-cache-dir --no-deps --target /w onnxruntime-gpu==1.32.0 nvidia-cublas==13.11.0.59 nvidia-cudnn-cu13==9.29.0.40 \
       nvidia-cuda-runtime==13.5.76 nvidia-curand==10.4.5.76 nvidia-cuda-nvrtc==13.5.79 nvidia-nvjitlink==13.5.79 \
  && mkdir /lib-card && find /w -name '*.so*' ! -name '*nvblas*' ! -name '*tensorrt*' ! -name '*pybind*' \
@@ -26,11 +26,11 @@ RUN pip install --no-cache-dir --no-deps --target /w onnxruntime-gpu==1.32.0 nvi
  && ln -s libonnxruntime.so.1.32.0 /lib-card/libonnxruntime.so
 
 # The fast translator needs an older version of one of them
-FROM python:3.13-slim-trixie AS card-fast
+FROM python:3.15-slim-trixie AS card-fast
 RUN pip install --no-cache-dir --no-deps --target /w nvidia-cublas-cu12==12.9.2.10 \
  && mkdir /lib-card && find /w -name '*.so*' ! -name '*nvblas*' -exec mv -t /lib-card {} +
 
-FROM python:3.13-slim-trixie AS build
+FROM python:3.15-slim-trixie AS build
 RUN pip install --no-cache-dir ctranslate2==4.9.5 sentencepiece==0.2.3
 RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg && rm -rf /var/lib/apt/lists/*
 # Python, ffmpeg and the system libraries they load. The C and C++ ones are in the final image already
