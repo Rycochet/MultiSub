@@ -115,7 +115,8 @@ secrets:
     file: ./secrets/emby_token.txt
 ```
 
-`EMBY_TOKEN: "abc..."` works too, but then anybody who can look at the container can read it. Using both is an error.
+`EMBY_TOKEN: "abc..."` works too, but then anybody who can look at the container can read it. Using both is an error. One with an
+address but no key isn't used, and the page says so.
 
 | Setting | Default | |
 |---|---|---|

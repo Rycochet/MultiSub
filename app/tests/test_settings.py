@@ -77,11 +77,21 @@ class Values(unittest.TestCase):
             self.assertEqual(seen, [])
             players.check()
         with mock.patch.multiple(players, PLEX='http://plex', EMBY='http://emby', JELLYFIN='http://jellyfin', ask=ask):
-            self.assertRaises(settings.Wrong, players.check)
             with self.assertRaises(OSError) as e:
                 players.refresh('/data/movies/a.mkv')
             self.assertEqual(str(e.exception), 'Plex: away')
             self.assertEqual(len([x for x in seen if 'emby/Library' in x or 'jellyfin/Library' in x]), 2)
+
+    def test_without_a_key_it_carries_on(self):
+        self.addCleanup(app.notice.clear)
+        self.env(EMBY_TOKEN='abc', SONARR_API_KEY='abc')
+        with mock.patch.multiple(players, PLEX='http://plex', EMBY='http://emby', JELLYFIN=''), \
+                mock.patch.dict(app.ARRS, radarr='http://radarr', sonarr='http://sonarr'):
+            with self.assertLogs(level='WARNING'):
+                app.check_settings()
+            self.assertEqual((players.in_use(), app.ARRS), (['Emby'], {'radarr': '', 'sonarr': 'http://sonarr'}))
+        self.assertEqual(set(app.notice), {'Plex', 'Radarr'})
+        self.assertIn('PLEX_TOKEN_FILE', app.notice['Plex'])
 
 
 class Model(unittest.TestCase):

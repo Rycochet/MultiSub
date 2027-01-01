@@ -30,11 +30,15 @@ def in_use():
 
 
 def check():
+    """Stop using the ones without a key, and return which those are."""
     settings.path_map()
+    without = []
     for name in in_use():
         settings.path_map(name)
         if not token(name):
-            raise settings.Wrong(f'{name.upper()}_URL also needs {name.upper()}_TOKEN_FILE or {name.upper()}_TOKEN.')
+            globals()[name.upper()] = ''
+            without.append((name, f'{name.upper()}_TOKEN'))
+    return without
 
 
 def ask(url, headers, body=None):
