@@ -1355,11 +1355,14 @@ def health():
 
 def check_settings():
     """What is only read when it's needed, so that a mistake shows at once."""
-    players.check()
+    without = players.check()
     for name, url in ARRS.items():
         settings.path_map(name)
         if url and not settings.get(f'{name.upper()}_API_KEY'):
-            raise settings.Wrong(f'{name.upper()}_URL also needs {name.upper()}_API_KEY_FILE or {name.upper()}_API_KEY.')
+            ARRS[name] = ''
+            without.append((name.title(), f'{name.upper()}_API_KEY'))
+    for name, key in without:
+        tell(name, f'{name} is not used, as it has an address but no key. Set {key}_FILE or {key}.')
 
 
 def main():
