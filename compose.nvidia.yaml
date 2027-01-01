@@ -1,0 +1,21 @@
+# Use with compose.yaml, to do the work on an NVIDIA card. Needs the NVIDIA Container Toolkit on the server.
+x-nvidia: &nvidia
+  resources:
+    reservations:
+      devices:
+        - driver: nvidia
+          count: 1
+          capabilities: [ gpu ]
+
+services:
+  multisub:
+    deploy: *nvidia
+
+  ollama:
+    deploy: *nvidia
+
+  subgen:
+    image: docker.io/mccloud/subgen:latest
+    deploy: *nvidia
+    environment:
+      TRANSCRIBE_DEVICE: "cuda"

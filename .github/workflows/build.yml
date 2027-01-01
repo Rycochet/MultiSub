@@ -1,0 +1,191 @@
+name: Build
+
+# Tests what a pull request changes. After a merge, releases the Docker image or the Emby plugin, or both or neither:
+# only what has changed since its own last release. See .github/version.sh for which number goes up.
+
+on:
+  pull_request:
+    branches: [master]
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  # Never stop a release halfway
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  IMAGE: ghcr.io/rycochet/multisub
+
+jobs:
+  plan:
+    name: Plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      docker: ${{ steps.plan.outputs.docker }}
+      emby: ${{ steps.plan.outputs.emby }}
+      test_docker: ${{ steps.plan.outputs.test_docker }}
+      test_emby: ${{ steps.plan.outputs.test_emby }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: See what has changed
+        id: plan
+        run: |
+          changed() { [ "$EVENT" = workflow_dispatch ] || ! git diff --quiet "$BEFORE" HEAD -- "$@" 2>/dev/null; }
+          docker=$(bash .github/version.sh docker)
+          emby=$(bash .github/version.sh emby)
+          test_docker=false
+          test_emby=false
+          if [ -n "$docker" ] || changed app matcher Dockerfile .dockerignore .github; then test_docker=true; fi
+          if [ -n "$emby" ] || changed emby-plugin .github; then test_emby=true; fi
+          {
+            echo "docker=$docker"
+            echo "emby=$emby"
+            echo "test_docker=$test_docker"
+            echo "test_emby=$test_emby"
+          } | tee -a "$GITHUB_OUTPUT"
+          {
+            echo "| | Next release | Tested |"
+            echo "|---|---|---|"
+            echo "| Docker image | ${docker:-none} | $test_docker |"
+            echo "| Emby plugin | ${emby:-none} | $test_emby |"
+          } >> "$GITHUB_STEP_SUMMARY"
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.pull_request.base.sha || github.event.before }}
+
+  docker:
+    name: Docker image
+    needs: plan
+    if: needs.plan.outputs.test_docker == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: write # For the release
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Make room
+        # The image is over 5 GB, and building it takes several times that
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
+          df -h /
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        if: github.event_name != 'pull_request'
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      - name: Build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          load: true
+          provenance: false
+          tags: multisub:test
+          cache-from: type=registry,ref=${{ env.IMAGE }}:buildcache
+
+      - name: Test
+        # In the image itself, as that has the ffmpeg and Python that it's going to run with
+        run: |
+          docker run --rm --network none --user "$(id -u)" -e HOME=/tmp -v "$PWD/app/tests:/app/tests:ro" -w /app/tests \
+            --entrypoint /usr/local/bin/python multisub:test -m unittest -q
+          docker run -d --name multisub --network none multisub:test
+          for _ in $(seq 30); do
+            state=$(docker inspect -f '{{.State.Health.Status}}' multisub)
+            [ "$state" != starting ] && break
+            sleep 5
+          done
+          docker logs multisub
+          [ "$state" = healthy ]
+          docker rm -f multisub
+
+      - name: Publish the image
+        if: github.ref == 'refs/heads/master' && needs.plan.outputs.docker != ''
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          push: true
+          provenance: false
+          labels: org.opencontainers.image.version=${{ needs.plan.outputs.docker }}
+          tags: |
+            ${{ env.IMAGE }}:latest
+            ${{ env.IMAGE }}:${{ needs.plan.outputs.docker }}
+          cache-from: type=registry,ref=${{ env.IMAGE }}:buildcache
+          # Parts that don't change stay the same, so an update is a small download
+          cache-to: type=registry,ref=${{ env.IMAGE }}:buildcache,mode=max
+
+      - name: Publish the release
+        if: github.ref == 'refs/heads/master' && needs.plan.outputs.docker != ''
+        run: |
+          last=$(gh release list --limit 100 --json tagName -q '[.[].tagName | select(startswith("docker-v"))][0] // empty')
+          gh release create "docker-v$VERSION" --target "$GITHUB_SHA" --title "Docker image $VERSION" --latest \
+            --notes "\`docker pull $IMAGE:$VERSION\`" --generate-notes ${last:+--notes-start-tag "$last"}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.plan.outputs.docker }}
+
+  emby:
+    name: Emby plugin
+    needs: plan
+    if: needs.plan.outputs.test_emby == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write # For the release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Build
+        run: dotnet build emby-plugin/src -c Release -p:ContinuousIntegrationBuild=true -p:Version="${VERSION:-0.0.0}"
+        env:
+          VERSION: ${{ needs.plan.outputs.emby }}
+
+      - name: Test
+        run: dotnet test emby-plugin/tests
+
+      - name: Publish the release
+        if: github.ref == 'refs/heads/master' && needs.plan.outputs.emby != ''
+        run: |
+          last=$(gh release list --limit 100 --json tagName -q '[.[].tagName | select(startswith("emby-v"))][0] // empty')
+          gh release create "emby-v$VERSION" emby-plugin/src/bin/Release/netstandard2.0/Emby.Plugins.MultiSub.dll \
+            --target "$GITHUB_SHA" --title "Emby plugin $VERSION" --latest=false --generate-notes ${last:+--notes-start-tag "$last"}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.plan.outputs.emby }}
+
+  check:
+    # The rules for master need this name. It also passes when there was nothing to test
+    name: Build and test
+    needs: [plan, docker, emby]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: '! grep -qE "failure|cancelled" <<< "$RESULTS"'
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}

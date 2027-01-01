@@ -1,0 +1,8 @@
+*
+!app/*.py
+!app/page.html
+!matcher/Cargo.toml
+!matcher/Cargo.lock
+!matcher/src
+!matcher/prepare.py
+!matcher/licences

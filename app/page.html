@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<title>MultiSub</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2316181d'/%3E%3Cpath d='M6 15h20M9 22h14' stroke='%23f2c230' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E">
+<style>
+:root { --bg:#121417; --panel:#1b1e23; --line:#2d3138; --text:#eceef1; --soft:#a0a7b2; --accent:#f2c230; --on-accent:#1a1500; --bad:#ff9382; --hover:#252930 }
+@media (prefers-color-scheme: light) { :root { --bg:#f4f5f7; --panel:#fff; --line:#dcdfe4; --text:#1b1e23; --soft:#5c6470; --accent:#7a5a00; --on-accent:#fff; --bad:#b3261e; --hover:#eef0f3 } }
+* { box-sizing:border-box }
+body { margin:0; background:var(--bg); color:var(--text); font:15px/1.5 system-ui,"Segoe UI",sans-serif }
+main { max-width:960px; margin:0 auto; padding:24px 16px 64px }
+h1 { font-size:22px; margin:0 } h2 { font-size:16px; margin:0 } h3 { font-size:14px; margin:20px 0 6px }
+header { display:flex; flex-wrap:wrap; gap:4px 16px; align-items:baseline; justify-content:space-between; margin-bottom:16px }
+section { margin-top:32px }
+.head { display:flex; flex-wrap:wrap; gap:8px 16px; align-items:center; justify-content:space-between; margin-bottom:8px }
+.soft { color:var(--soft) } .small { font-size:13px } .bad { color:var(--bad) }
+.stats { display:grid; grid-template-columns:repeat(4,1fr); gap:1px; background:var(--line); border:1px solid var(--line); border-radius:10px; overflow:hidden; margin:0 }
+.stats div { background:var(--panel); padding:12px 16px } .stats dt { color:var(--soft); font-size:13px }
+.stats dd { margin:0; font-size:24px; font-weight:600; font-variant-numeric:tabular-nums }
+@media (max-width:560px) { .stats { grid-template-columns:repeat(2,1fr) } }
+ul { list-style:none; margin:0; padding:0 }
+.list { background:var(--panel); border:1px solid var(--line); border-radius:10px; overflow:hidden }
+.list > li, .list > details { border-top:1px solid var(--line) } .list > :first-child { border-top:0 }
+.row { display:flex; gap:4px 16px; padding:10px 16px; align-items:center; justify-content:space-between; width:100%; min-height:44px }
+button.row { background:none; border:0; color:inherit; font:inherit; text-align:left; cursor:pointer; border-radius:0 }
+button.row:hover, summary:hover { background:var(--hover) }
+.grow { min-width:0; flex:1; overflow-wrap:anywhere } .right { text-align:right; flex:none; font-variant-numeric:tabular-nums }
+.grow > span { display:block }
+.empty { padding:14px 16px; color:var(--soft) }
+button, select, input { font:inherit; color:inherit }
+.btn { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:6px 12px; min-height:36px; cursor:pointer }
+.btn:hover { background:var(--hover) } .btn[aria-pressed=true] { border-color:var(--accent); color:var(--accent) }
+.btn.main { background:var(--accent); border-color:var(--accent); color:var(--on-accent); font-weight:600 }
+.btn:disabled { opacity:.5; cursor:default }
+:focus-visible { outline:2px solid var(--accent); outline-offset:2px } button.row:focus-visible, summary:focus-visible { outline-offset:-3px }
+select { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:6px 8px; min-height:36px }
+input[type=search] { width:100%; background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:12px 16px; font-size:16px }
+.line { display:flex; flex-wrap:wrap; gap:8px; align-items:center }
+.tags { display:flex; flex-wrap:wrap; gap:4px; justify-content:flex-end } .tags span { border:1px solid var(--line); border-radius:5px; padding:0 6px; font-size:12px; color:var(--soft) }
+.tags .no { border-style:dashed; color:var(--bad) }
+summary { padding:10px 16px; cursor:pointer; min-height:44px } details ul { border-top:1px solid var(--line) } details li + li { border-top:1px solid var(--line) }
+dialog { width:min(680px,100vw - 24px); max-height:calc(100dvh - 24px); overflow:auto; background:var(--bg); color:var(--text); border:1px solid var(--line); border-radius:14px; padding:20px }
+dialog::backdrop { background:#000a } dialog .head { align-items:start; flex-wrap:nowrap }
+#note { position:sticky; top:-20px; margin:0 -20px; padding:0 20px; background:var(--bg) } #note:not(:empty) { padding-block:10px; color:var(--accent) }
+#lost { color:var(--bad) }
+#notices p { margin:0 0 12px; padding:10px 16px; border:1px solid var(--accent); border-radius:10px; overflow-wrap:anywhere }
+@media (max-width:560px) { .row:has(.tags) { flex-wrap:wrap } .row:has(.tags) .grow { flex-basis:100% } .tags { justify-content:flex-start } .actions { width:100% } .stack { flex-wrap:wrap } }
+</style>
+</head>
+<body>
+<main>
+  <header><h1>MultiSub</h1><span id="lost" role="status"></span></header>
+  <div id="notices" role="status"></div>
+  <dl class="stats">
+    <div><dt>New, waiting</dt><dd id="s-new">–</dd></div>
+    <div><dt>Library, waiting</dt><dd id="s-library">–</dd></div>
+    <div><dt>Made in 24 hours</dt><dd id="s-today">–</dd></div>
+    <div><dt>Days left</dt><dd id="s-days">–</dd></div>
+  </dl>
+
+  <section aria-label="Find a film or show">
+    <input type="search" id="q" placeholder="Find a film or show" aria-label="Find a film or show" autocomplete="off">
+    <div id="found" style="margin-top:8px"></div>
+  </section>
+
+  <section><div class="head"><h2>Now</h2></div><ul class="list" id="now"></ul></section>
+
+  <section>
+    <div class="head"><h2>Queue</h2><span class="soft small">Jobs, not videos. One video can have several.</span></div>
+    <ul class="list" id="queue"></ul>
+  </section>
+
+  <section>
+    <div class="head"><h2>Recent</h2><div class="line">
+      <button class="btn" id="r-made" aria-pressed="true">Made</button><button class="btn" id="r-bad" aria-pressed="false">Problems</button></div></div>
+    <ul class="list" id="recent"></ul>
+  </section>
+</main>
+<dialog id="box" aria-labelledby="box-title"><div class="head"><h2 id="box-title"></h2><button class="btn" id="close">Close</button></div><div id="note" role="status"></div><div id="body"></div></dialog>
+
+<script>
+'use strict'
+const $ = id => document.getElementById(id)
+const el = (tag, props = {}, ...kids) => {
+  const e = document.createElement(tag)
+  for (const [k, v] of Object.entries(props)) k.startsWith('on') ? e.addEventListener(k.slice(2), v) : k === 'class' ? e.className = v : e.setAttribute(k, v)
+  e.append(...kids.flat().filter(x => x !== null && x !== undefined))
+  return e
+}
+const num = n => n === null || n === undefined ? '–' : n.toLocaleString()
+const url = (path, q) => path + '?' + new URLSearchParams(q)
+let skew = 0
+const span = s => s < 60 ? 'under a minute' : s < 5400 ? `${Math.round(s / 60)} min` : s < 172800 ? `${Math.round(s / 3600)} h` : `${Math.round(s / 86400)} days`
+const ago = at => { const s = Date.now() / 1000 - skew - at; return s < 60 ? 'just now' : span(s) + ' ago' }
+const fill = (box, rows, empty) => box.replaceChildren(...(rows.length ? rows : [el('li', { class: 'empty' }, empty)]))
+
+async function get(path) {
+  const r = await fetch(path, { cache: 'no-store' })
+  const body = (r.headers.get('Content-Type') || '').includes('json') ? await r.json() : null
+  if (!body || !r.ok) throw Error(body?.error || 'The subtitle service did not answer.')
+  return body
+}
+async function act(body) {
+  const r = await fetch('/api/do', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-MultiSub': 'page' }, body: JSON.stringify(body) })
+  const got = await r.json().catch(() => ({}))
+  return got.message || got.error || 'That did not work. Reload the page and try again.'
+}
+
+// A row that opens its video
+const row = (title, under, right, open) => el('li', {}, el(open ? 'button' : 'div', { class: 'row', ...(open && { onclick: open }) },
+  el('span', { class: 'grow' }, el('span', {}, title), under ? el('span', { class: 'soft small' }, under) : null), right ? el('span', { class: 'right soft small' }, right) : null))
+
+let busy = false
+async function overview() {
+  if (busy || document.hidden) return
+  busy = true
+  try {
+    const d = await get('/api/overview')
+    skew = Date.now() / 1000 - d.time
+    $('s-new').textContent = num(d.status.new); $('s-library').textContent = num(d.status.library)
+    $('s-today').textContent = num(d.status.today); $('s-days').textContent = num(d.status.days_left)
+    fill($('now'), d.now.map(x => row(x.title, x.what, span(Date.now() / 1000 - skew - x.since), () => openVideo(x.path))), 'Nothing is being made right now.')
+    $('notices').replaceChildren(...d.notices.map(x => el('p', {}, x)))
+    drawQueue(d.queue)
+    await loadRecent()
+    $('lost').textContent = ''
+  } catch (e) { $('lost').textContent = 'Not up to date: ' + e.message } finally { busy = false }
+}
+
+// The open groups stay open when the numbers change
+const groups = new Map()
+function drawQueue(queue) {
+  const box = $('queue')
+  if (!queue.length) { groups.clear(); return fill(box, [], 'Nothing is waiting.') }
+  const seen = new Set(queue.map(x => x.kind))
+  for (const [k, g] of groups) if (!seen.has(k)) { g.li.remove(); groups.delete(k) }
+  for (const x of queue) {
+    let g = groups.get(x.kind)
+    if (!g) {
+      const count = el('span', { class: 'soft' }), list = el('ul')
+      const d = el('details', {}, el('summary', {}, x.what, ' ', count), list)
+      const load = async () => { if (d.open) try { const w = await get(url('/api/waiting', { kind: x.kind })); fill(list, w.map(waitingRow), 'Nothing is waiting.') } catch (e) { fill(list, [], e.message) } }
+      d.addEventListener('toggle', load)
+      groups.set(x.kind, g = { li: el('li', {}, d), count, load })
+    }
+    const parts = []
+    if (x.new) parts.push(`${num(x.new)} new`)
+    if (x.library) parts.push(`${num(x.library)} library`)
+    g.count.textContent = parts.join(', ')
+  }
+  const want = queue.map(x => groups.get(x.kind).li)
+  if (want.length !== box.children.length || want.some((li, i) => box.children[i] !== li)) box.replaceChildren(...want)
+}
+const waitingRow = w => row(w.title, [w.new ? 'New' : 'Library', w.tries ? `tried ${w.tries}×` : '', w.again ? `again in ${span(w.again - Date.now() / 1000 + skew)}` : ''].filter(Boolean).join(', '), '', () => openVideo(w.path))
+
+let problems = false, last = ''
+async function loadRecent(force) {
+  const r = await get(url('/api/recent', { problems: problems ? 1 : 0 }))
+  const key = problems + '|' + r.map(x => x.id)
+  if (key === last && !force) return
+  last = key
+  fill($('recent'), r.map(x => {
+    const retry = x.problem && x.kind ? el('button', { class: 'btn', onclick: async e => { const b = e.currentTarget; b.disabled = true; b.textContent = '…'; b.replaceWith(el('span', { class: 'small' }, await act({ action: 'retry', path: x.path, kind: x.kind }))); overview() } }, 'Try again') : null
+    return el('li', {}, el(retry ? 'div' : 'button', { class: 'row stack', ...(!retry && { onclick: () => openVideo(x.find) }) }, el('span', { class: 'grow' }, el('span', {}, x.title), el('span', { class: 'soft small' }, x.what + (x.problem && x.why ? `: ${x.why}` : '')), el('span', { class: 'soft small' }, ago(x.at))), retry))
+  }), problems ? 'No problems.' : 'Nothing has been made yet.')
+}
+const pick = bad => () => { problems = bad; $('r-made').setAttribute('aria-pressed', !bad); $('r-bad').setAttribute('aria-pressed', bad); loadRecent(true).catch(e => fill($('recent'), [], e.message)) }
+$('r-made').onclick = pick(false); $('r-bad').onclick = pick(true)
+
+// Search
+let timer, asked = 0
+$('q').addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(find, 250) })
+async function find() {
+  const q = $('q').value.trim(), mine = ++asked
+  if (!q) return $('found').replaceChildren()
+  let rows
+  try { rows = (await get(url('/api/search', { q }))).map(x => row(x.title, x.show ? 'Show' : 'Film', '', () => openFolder(x))) } catch (e) { rows = [el('li', { class: 'empty' }, e.message)] }
+  if (mine !== asked) return
+  const ul = el('ul', { class: 'list' }); fill(ul, rows, 'No film or show has those words in its name.'); $('found').replaceChildren(ul)
+}
+
+// The video window
+const box = $('box')
+let showing = 0
+$('close').onclick = () => box.close()
+box.addEventListener('click', e => { if (e.target === box) box.close() })
+box.addEventListener('close', () => { showing++; overview() })
+function show(title, ...kids) { $('box-title').textContent = title; $('note').textContent = ''; $('body').replaceChildren(...kids); if (!box.open) box.showModal() }
+const tags = v => el('span', { class: 'tags' }, v.have.map(x => el('span', {}, x)), v.missing.map(x => el('span', { class: 'no', title: 'Missing' }, 'no ' + x)))
+
+async function openFolder(x) {
+  const mine = ++showing
+  show(x.title, el('p', { class: 'soft' }, 'Looking…'))
+  let v
+  try { v = await get(url('/api/folder', { path: x.folder })) } catch (e) { if (mine === showing) show(x.title, el('p', {}, e.message)); return }
+  if (mine !== showing) return
+  if (!v.length) return show(x.title, el('p', { class: 'soft' }, 'There is no video in its folder yet.'))
+  if (v.length === 1) return openVideo(v[0].path)
+  const back = () => { ++showing; show(x.title, ...lists) }
+  const seasons = Map.groupBy ? Map.groupBy(v, e => e.group) : v.reduce((m, e) => m.set(e.group, [...(m.get(e.group) || []), e]), new Map())
+  const list = eps => eps.map(e => el('li', {}, el('button', { class: 'row', onclick: () => openVideo(e.path, back) }, el('span', { class: 'grow' }, e.name), tags(e))))
+  const gaps = v.filter(e => e.missing.length).length
+  const lists = [el('p', { class: 'soft' }, `${num(v.length)} videos, ${gaps ? num(gaps) + ' missing something' : 'none missing anything'}.`),
+    el('div', { class: 'list' }, [...seasons].map(([name, eps]) => { const d = el('details', {}, el('summary', {}, name || 'Videos', ' ', el('span', { class: 'soft' }, `${eps.length}, ${eps.filter(e => e.missing.length).length} missing something`)), el('ul', {}, list(eps))); if (seasons.size === 1) d.open = true; return d }))]
+  back()
+}
+
+async function openVideo(path, back) {
+  const mine = ++showing
+  if (!box.open) show('Looking…')
+  let v
+  try { v = await get(url('/api/video', { path })) } catch (e) { if (mine === showing) show('Not found', el('p', {}, e.message)); return }
+  if (mine !== showing) return
+  const press = async body => { const m = await act({ path, ...body }); if (mine !== showing) return; await openVideo(path, back); $('note').textContent = m }
+  const button = (text, body, main) => el('button', { class: main ? 'btn main' : 'btn', onclick: e => { e.currentTarget.disabled = true; press(body()) } }, text)
+  const list = (rows, empty) => { const ul = el('ul', { class: 'list' }); fill(ul, rows, empty); return ul }
+  const name = Object.fromEntries(v.languages.map(l => [l.code, l.name]))
+  const words = c => c.split('+').map(x => name[x] || x).join(' + ')
+
+  const chosen = new Set()
+  const send = button('Request', () => ({ action: 'request', languages: [...chosen].filter(x => !x.includes('+')), merged: [...chosen].filter(x => x.includes('+')) }), true)
+  send.disabled = true
+  const chips = el('div', { class: 'line' })
+  const chip = (code, on) => { const b = el('button', { class: 'btn', 'aria-pressed': !!on, onclick: () => { chosen.has(code) ? chosen.delete(code) : chosen.add(code); b.setAttribute('aria-pressed', chosen.has(code)); send.disabled = !chosen.size } }, words(code)); b.dataset.code = code; if (on) { chosen.add(code); send.disabled = false } return b }
+  chips.append(...v.can_ask.map(c => chip(c)))
+  const options = () => v.languages.map(l => el('option', { value: l.code }, l.name))
+  const top = el('select', { 'aria-label': 'Language on top' }, options()), under = el('select', { 'aria-label': 'Language below' }, options())
+  if (v.languages.length > 2) { top.selectedIndex = 2; under.selectedIndex = 0 }
+  const add = el('button', { class: 'btn', onclick: () => {
+    const code = top.value + '+' + under.value
+    if (top.value === under.value) return $('note').textContent = 'Pick two different languages.'
+    if (v.files.some(f => f.tag === code)) return $('note').textContent = 'It has that one already.'
+    $('note').textContent = ''
+    if (![...chips.children].some(c => c.dataset.code === code)) chips.append(chip(code, true))
+  } }, 'Add pair')
+
+  show(v.title,
+    back ? el('button', { class: 'btn', onclick: back }, 'Back to all episodes') : '',
+    el('h3', {}, 'Subtitles'),
+    list(v.files.map(f => row(f.tag ? words(f.tag.replace(/ \(forced\)$/, '')) + (f.tag.endsWith('(forced)') ? ' (forced)' : '') : 'Unknown language', f.name)), 'None beside the video.'),
+    el('p', { class: 'small soft' }, `Sound: ${v.sound.join(', ') || 'unknown'}. Inside the video: ${v.inside.map(t => t.language + (t.part ? ' (signs or forced)' : t.text ? '' : ' (pictures)')).join(', ') || 'no subtitles'}.`),
+    v.missing.length ? el('div', { class: 'line' }, el('span', { class: 'bad' }, 'Missing: ' + v.missing.map(words).join(', ')), button('Make what’s missing', () => ({ action: 'request', languages: v.missing.filter(x => !x.includes('+')), merged: v.missing.filter(x => x.includes('+')) }))) : '',
+    el('h3', {}, 'Request more'), chips,
+    el('div', { class: 'line', style: 'margin:8px 0' }, top, el('span', { class: 'soft' }, 'above'), under, add), send,
+    el('h3', {}, 'Waiting'),
+    list([...v.working.map(w => row(w.what, 'Being made now', span(Date.now() / 1000 - skew - w.since))),
+      ...v.jobs.filter(j => !v.working.some(w => w.what === j.what)).map(j => el('li', {}, el('div', { class: 'row' }, el('span', { class: 'grow' }, el('span', {}, j.what), el('span', { class: 'soft small' }, j.new ? 'New' : 'Library')), button('Cancel', () => ({ action: 'cancel', kind: j.kind })))))], 'Nothing is waiting.'),
+    v.jobs.length ? el('div', { class: 'line', style: 'margin-top:8px' }, button('Move to the front', () => ({ action: 'front' })), v.jobs.length > 1 ? button('Cancel all', () => ({ action: 'cancel' })) : '') : '',
+    el('h3', {}, 'History'),
+    list(v.recent.map(r => row(r.what, r.why, ago(r.at))), 'Nothing on record.'))
+  box.scrollTop = 0
+}
+
+overview()
+setInterval(overview, 10000)
+document.addEventListener('visibilitychange', overview)
+</script>
+</body>
+</html>

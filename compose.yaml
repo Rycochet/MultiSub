@@ -1,0 +1,64 @@
+# Everything MultiSub needs, apart from your media server. See README.md for all of the settings.
+# With an NVIDIA card: docker compose -f compose.yaml -f compose.nvidia.yaml up -d
+name: multisub
+
+services:
+  multisub:
+    image: ghcr.io/rycochet/multisub:latest
+    container_name: multisub
+    restart: unless-stopped
+    user: "1000:1000" # Has to be able to write next to your videos. Use the numbers of who owns them: id -u and id -g
+    ports:
+      - "8080:8080" # The page has no login, so don't open this to the internet
+    environment:
+      OLLAMA_URL: "http://ollama:11434"
+      OLLAMA_PULL: "true" # Lets MultiSub have Ollama download the translation model, about 2 GB
+      SUBGEN_URL: "http://subgen:9000"
+      LANGUAGES_ALWAYS: "en,zh" # Made for every new or played video
+      MERGED_ALWAYS: "en+zh" # Two languages in one subtitle, the first on top
+      LANGUAGES_ON_REQUEST: "fr,es,pt,it,de" # Only when somebody asks for one
+      BACKLOG: "false" # "true" also works through the videos that you have already, which can take days
+      THREADS: "2" # Processor threads for each part that is working
+      # If your media server calls these folders something else:
+      # PATH_MAP: "/mnt/films=/data/movies,/mnt/shows=/data/tv"
+      # Optional. Shows new subtitles in Emby straight away. Plex, Radarr and Sonarr work the same way
+      # EMBY_URL: "http://emby:8096"
+      # EMBY_TOKEN_FILE: "/run/secrets/emby_token"
+    # secrets:
+    #   - emby_token
+    volumes:
+      - "data:/app/data"
+      - "cache:/app/cache"
+      # Change the left side to where your videos are. MultiSub writes the subtitles beside them
+      - "/path/to/movies:/data/movies"
+      - "/path/to/tv:/data/tv"
+
+  ollama: # Translates
+    image: docker.io/ollama/ollama:latest
+    container_name: multisub-ollama
+    restart: unless-stopped
+    volumes:
+      - "ollama:/root/.ollama"
+
+  subgen: # Turns speech into text. Without it only videos that have a subtitle already get more of them
+    image: docker.io/mccloud/subgen:cpu
+    container_name: multisub-subgen
+    restart: unless-stopped
+    environment:
+      TRANSCRIBE_DEVICE: "cpu"
+      WHISPER_MODEL: "large-v3-turbo" # Not one of the "distil" ones, which only know English
+      TRANSCRIBE_OR_TRANSLATE: "transcribe"
+      PROCESS_ADDED_MEDIA: "False" # MultiSub decides what is transcribed
+      PROCESS_MEDIA_ON_PLAY: "False"
+    volumes:
+      - "subgen:/cache"
+
+volumes:
+  data:
+  cache:
+  ollama:
+  subgen:
+
+# secrets:
+#   emby_token:
+#     file: ./secrets/emby_token.txt

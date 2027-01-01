@@ -1,0 +1,14 @@
+__pycache__/
+/matcher/target/
+bin/
+obj/
+dist/
+.vs/
+*.user
+/data/
+/cache/
+/models/
+/secrets/
+.env
+.DS_Store
+Thumbs.db

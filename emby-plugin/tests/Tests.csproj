@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- The parts that don't need Emby -->
+    <Compile Include="../src/Missing.cs" />
+    <Compile Include="../src/Sender.cs" />
+    <Compile Include="../src/Notice.cs" />
+    <Compile Include="../src/Pairs.cs" />
+    <Compile Include="../src/Texts.cs" />
+    <EmbeddedResource Include="../src/lang/*.json" LogicalName="Emby.Plugins.MultiSub.lang.%(Filename)%(Extension)" />
+    <Compile Include="../src/ServiceLanguages.cs" />
+    <Compile Include="../src/Updater.cs" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
+    <PackageReference Include="xunit" Version="2.9.2" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
+  </ItemGroup>
+
+</Project>

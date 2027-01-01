@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Version>0.1.0</Version>
+    <Description>Asks your subtitle service for missing subtitles when a film or episode starts</Description>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="thumb.png" LogicalName="Emby.Plugins.MultiSub.thumb.png" />
+    <EmbeddedResource Include="lang/*.json" LogicalName="Emby.Plugins.MultiSub.lang.%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="MediaBrowser.Server.Core" Version="4.9.1.90" />
+    <!-- Emby comes with these, so only the plugin's own DLL has to be installed -->
+    <PackageReference Include="System.Text.Json" Version="8.0.5" ExcludeAssets="runtime" />
+    <PackageReference Include="System.Memory" Version="4.6.0" ExcludeAssets="runtime" />
+  </ItemGroup>
+
+</Project>
